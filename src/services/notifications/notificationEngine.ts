@@ -1,5 +1,10 @@
 import { AppSettings, HydrationState, Reminder, TimetableEvent, UserProfile } from '../../types';
-import { getLocalDateKey, getLocalTimeHHMM, timeToMinutes } from '../../utils/dateUtils';
+import {
+  getLocalDateKey,
+  getLocalTimeHHMM,
+  parseLocalDateKey,
+  timeToMinutes
+} from '../../utils/dateUtils';
 import { evaluateHydrationReminder } from '../health/hydrationReminders';
 
 export interface NotificationDispatchEvent {
@@ -7,6 +12,84 @@ export interface NotificationDispatchEvent {
   title: string;
   body: string;
   tag: string;
+}
+
+export type ReminderLifecycleStatus = 'pending' | 'done' | 'missed';
+
+export const NOTIFICATION_GRACE_MINUTES = 15;
+export const SENT_NOTIF_STORAGE_KEY = 'levelup_sent_notifications_v1';
+
+export function loadSentNotificationKeys(todayKey: string = getLocalDateKey()): Set<string> {
+  try {
+    if (typeof localStorage === 'undefined') return new Set();
+    const raw = localStorage.getItem(SENT_NOTIF_STORAGE_KEY);
+    if (!raw) return new Set();
+    const parsed = JSON.parse(raw) as { date?: string; keys?: unknown };
+    if (parsed.date !== todayKey || !Array.isArray(parsed.keys)) {
+      return new Set();
+    }
+    return new Set(parsed.keys.filter((k): k is string => typeof k === 'string'));
+  } catch {
+    return new Set();
+  }
+}
+
+export function saveSentNotificationKeys(
+  keys: Set<string>,
+  todayKey: string = getLocalDateKey()
+): void {
+  try {
+    if (typeof localStorage === 'undefined') return;
+    const todayKeys = Array.from(keys).filter(k => k.includes(todayKey));
+    localStorage.setItem(
+      SENT_NOTIF_STORAGE_KEY,
+      JSON.stringify({ date: todayKey, keys: todayKeys })
+    );
+  } catch {
+    // Ignore storage quota errors
+  }
+}
+
+export function isReminderDueOnDate(rem: Reminder, dateKey: string = getLocalDateKey()): boolean {
+  if (rem.recurringType === 'daily') {
+    return !rem.dueDate || dateKey >= rem.dueDate;
+  }
+  if (rem.recurringType === 'weekly') {
+    if (rem.dueDate && dateKey < rem.dueDate) return false;
+    const anchor = rem.dueDate || dateKey;
+    return parseLocalDateKey(dateKey).getDay() === parseLocalDateKey(anchor).getDay();
+  }
+  return rem.dueDate === dateKey;
+}
+
+export function isReminderDoneForDate(
+  rem: Reminder,
+  dateKey: string = getLocalDateKey()
+): boolean {
+  if (rem.recurringType === 'none') {
+    return Boolean(rem.isCompleted) || Boolean(rem.lastCompletedDate);
+  }
+  return rem.lastCompletedDate === dateKey;
+}
+
+export function isReminderExpired(rem: Reminder, now: Date = new Date()): boolean {
+  if (rem.recurringType !== 'none') return false;
+  const todayKey = getLocalDateKey(now);
+  if (rem.dueDate < todayKey) return true;
+  if (rem.dueDate > todayKey) return false;
+  const nowMin = timeToMinutes(getLocalTimeHHMM(now));
+  const dueMin = timeToMinutes(rem.dueTime);
+  return nowMin > dueMin;
+}
+
+export function getReminderStatus(
+  rem: Reminder,
+  now: Date = new Date()
+): ReminderLifecycleStatus {
+  const todayKey = getLocalDateKey(now);
+  if (isReminderDoneForDate(rem, todayKey)) return 'done';
+  if (isReminderExpired(rem, now)) return 'missed';
+  return 'pending';
 }
 
 export async function dispatchSystemNotification(
@@ -53,13 +136,14 @@ export function evaluateDueNotifications(params: {
   const nowMin = timeToMinutes(nowHHMM);
   const out: NotificationDispatchEvent[] = [];
 
-  // 1. Due Reminders
+  // 1. Due Reminders (supports daily, weekly, one-time + 15m catch-up grace window)
   for (const rem of params.reminders) {
-    if (rem.isCompleted) continue;
-    const isTodayOrDaily = rem.recurringType === 'daily' || rem.dueDate === todayKey;
-    if (!isTodayOrDaily) continue;
-    if (rem.dueTime === nowHHMM) {
-      const key = `rem_${rem.id}_${todayKey}_${nowHHMM}`;
+    if (isReminderDoneForDate(rem, todayKey)) continue;
+    if (!isReminderDueOnDate(rem, todayKey)) continue;
+    const dueMin = timeToMinutes(rem.dueTime);
+    const diff = nowMin - dueMin;
+    if (diff >= 0 && diff <= NOTIFICATION_GRACE_MINUTES) {
+      const key = `rem_${rem.id}_${todayKey}_${rem.dueTime}`;
       if (!params.sentKeys.has(key)) {
         out.push({
           key,
@@ -71,18 +155,25 @@ export function evaluateDueNotifications(params: {
     }
   }
 
-  // 2. Upcoming Timetable Events (10 mins before start, or custom reminderMinutes)
+  // 2. Upcoming / Starting Timetable Events (respects custom reminderMinutes; -1 disables)
   for (const ev of params.todayEvents) {
     if (ev.isCompleted || ev.isSkipped) continue;
     const leadMin = ev.reminderMinutes ?? 10;
-    if (leadMin <= 0) continue;
-    const diff = timeToMinutes(ev.startTime) - nowMin;
-    if (diff === leadMin) {
+    if (leadMin < 0) continue;
+    const startMin = timeToMinutes(ev.startTime);
+    const endMin = timeToMinutes(ev.endTime);
+    const fireMin = startMin - leadMin;
+    const diff = nowMin - fireMin;
+    if (diff >= 0 && diff <= NOTIFICATION_GRACE_MINUTES && nowMin <= endMin) {
       const key = `ev_${ev.id}_${todayKey}_${ev.startTime}`;
       if (!params.sentKeys.has(key)) {
+        const minsLeft = Math.max(0, startMin - nowMin);
         out.push({
           key,
-          title: `Up next in ${leadMin} min: ${ev.title}`,
+          title:
+            minsLeft === 0
+              ? `Starting now: ${ev.title}`
+              : `Up next in ${minsLeft} min: ${ev.title}`,
           body: `${ev.startTime} – ${ev.endTime}`,
           tag: `levelup-ev-${ev.id}`
         });
@@ -108,21 +199,6 @@ export function evaluateDueNotifications(params: {
         title: 'Water check',
         body: `${params.hydration.currentMl} / ${params.hydration.targetMl} ml · ${hydStatus.nextHint}`,
         tag: 'levelup-hydration'
-      });
-    }
-  }
-
-  // 4. Night Wind-down & Bedside Mode reminder (15 mins before target bedtime)
-  const sleepMin = timeToMinutes(params.profile.sleepTime || '22:30');
-  const reminderMin = (sleepMin - 15 + 1440) % 1440;
-  if (nowMin === reminderMin) {
-    const key = `bedside_prep_${todayKey}`;
-    if (!params.sentKeys.has(key)) {
-      out.push({
-        key,
-        title: 'Wind down & arm Bedside Mode',
-        body: `Target sleep at ${params.profile.sleepTime || '22:30'}. Plug charger in and tap to open Bedside Mode.`,
-        tag: 'levelup-bedside-prep'
       });
     }
   }

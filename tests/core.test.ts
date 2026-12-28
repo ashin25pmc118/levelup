@@ -27,6 +27,13 @@ import {
   getHostelMessSwapBackups
 } from '../src/services/health/keralaFoodCatalog';
 import { evaluateWakeWindow } from '../src/services/wake/alarmEngine';
+import {
+  evaluateDueNotifications,
+  getReminderStatus,
+  isReminderDoneForDate,
+  isReminderDueOnDate,
+  isReminderExpired
+} from '../src/services/notifications/notificationEngine';
 
 describe('dateUtils', () => {
   it('formats local date keys without UTC drift', () => {
@@ -226,7 +233,6 @@ describe('Today items & Hub status summaries', () => {
   });
 });
 
-import { evaluateDueNotifications } from '../src/services/notifications/notificationEngine';
 import { BUILTIN_ALARM_SOUNDS } from '../src/services/wake/alarmAudioPlayer';
 
 describe('notifications & alarm sound defaults', () => {
@@ -403,17 +409,137 @@ describe('Kochi routine, weekend auto-switch & food pause', () => {
     expect(nextWithFoodOff.kind).not.toBe('meal');
   });
 
-  it('emits a 22:15 bedside wind-down notification before 22:30 sleep time', () => {
-    const now = new Date(2026, 11, 10, 22, 15, 0);
-    const due = evaluateDueNotifications({
-      now,
-      settings: { ...storage.getSettings(), notificationsEnabled: true },
-      profile: { ...storage.getProfile(), sleepTime: '22:30' },
-      hydration: { ...storage.getHydrationState(now), currentMl: 2000 },
+  it('never emits bedside wind-down notifications and catches up due reminders + timetable alerts within grace window', () => {
+    const now = new Date(2026, 11, 28, 10, 5, 0); // Monday 10:05 AM
+    const settings = { ...storage.getSettings(), notificationsEnabled: true };
+    const profile = { ...storage.getProfile(), sleepTime: '22:30' };
+
+    // Night 22:15 bedside notification is gone
+    const nightDue = evaluateDueNotifications({
+      now: new Date(2026, 11, 28, 22, 15, 0),
+      settings,
+      profile,
+      hydration: { ...storage.getHydrationState(), currentMl: 2000 },
       reminders: [],
       todayEvents: [],
       sentKeys: new Set()
     });
-    expect(due.some(n => n.tag === 'levelup-bedside-prep')).toBe(true);
+    expect(nightDue.some(n => n.tag === 'levelup-bedside-prep')).toBe(false);
+
+    // Due reminder at 10:00 (5 mins ago -> caught within 15m grace window)
+    // Weekly reminder from last Monday (2026-12-21) at 10:02 also fires today (2026-12-28)
+    // Completed daily reminder for 2026-12-28 does NOT fire
+    const reminders = [
+      {
+        id: 'r1',
+        title: 'Submit form',
+        dueDate: '2026-12-28',
+        dueTime: '10:00',
+        recurringType: 'none' as const,
+        isCompleted: false,
+        createdAt: '2026-12-28T08:00:00Z'
+      },
+      {
+        id: 'r2',
+        title: 'Weekly review',
+        dueDate: '2026-12-21',
+        dueTime: '10:02',
+        recurringType: 'weekly' as const,
+        isCompleted: false,
+        createdAt: '2026-12-21T08:00:00Z'
+      },
+      {
+        id: 'r3',
+        title: 'Daily stretch',
+        dueDate: '2026-12-20',
+        dueTime: '10:01',
+        recurringType: 'daily' as const,
+        isCompleted: false,
+        lastCompletedDate: '2026-12-28',
+        createdAt: '2026-12-20T08:00:00Z'
+      }
+    ];
+
+    const todayEvents = [
+      {
+        id: 'ev1',
+        templateId: 'tmpl_work',
+        startTime: '10:15',
+        endTime: '11:00',
+        title: 'Standup',
+        category: 'work' as const,
+        color: '#38bdf8',
+        icon: 'Clock',
+        reminderMinutes: 10 // Fires at 10:05
+      },
+      {
+        id: 'ev2',
+        templateId: 'tmpl_work',
+        startTime: '10:15',
+        endTime: '11:00',
+        title: 'Muted block',
+        category: 'work' as const,
+        color: '#38bdf8',
+        icon: 'Clock',
+        reminderMinutes: -1 // Off
+      }
+    ];
+
+    const due = evaluateDueNotifications({
+      now,
+      settings,
+      profile,
+      hydration: { ...storage.getHydrationState(now), currentMl: 2000 },
+      reminders,
+      todayEvents,
+      sentKeys: new Set()
+    });
+
+    expect(due.some(d => d.tag === 'levelup-rem-r1')).toBe(true);
+    expect(due.some(d => d.tag === 'levelup-rem-r2')).toBe(true);
+    expect(due.some(d => d.tag === 'levelup-rem-r3')).toBe(false);
+    expect(due.some(d => d.tag === 'levelup-ev-ev1')).toBe(true);
+    expect(due.some(d => d.tag === 'levelup-ev-ev2')).toBe(false);
+  });
+
+  it('tracks expired, missed, and done reminder lifecycle states', () => {
+    const now = new Date(2026, 11, 28, 12, 0, 0);
+    const missedRem = {
+      id: 'm1',
+      title: 'Morning call',
+      dueDate: '2026-12-28',
+      dueTime: '09:00',
+      recurringType: 'none' as const,
+      isCompleted: false,
+      createdAt: '2026-12-28T07:00:00Z'
+    };
+    const doneRem = {
+      id: 'd1',
+      title: 'Pay bill',
+      dueDate: '2026-12-27',
+      dueTime: '18:00',
+      recurringType: 'none' as const,
+      isCompleted: true,
+      lastCompletedDate: '2026-12-27',
+      createdAt: '2026-12-27T07:00:00Z'
+    };
+    const dailyRem = {
+      id: 'rec1',
+      title: 'Drink water',
+      dueDate: '2026-12-20',
+      dueTime: '15:00',
+      recurringType: 'daily' as const,
+      isCompleted: false,
+      lastCompletedDate: '2026-12-27',
+      createdAt: '2026-12-20T07:00:00Z'
+    };
+
+    expect(isReminderExpired(missedRem, now)).toBe(true);
+    expect(getReminderStatus(missedRem, now)).toBe('missed');
+    expect(getReminderStatus(doneRem, now)).toBe('done');
+    expect(isReminderExpired(dailyRem, now)).toBe(false);
+    expect(isReminderDueOnDate(dailyRem, '2026-12-28')).toBe(true);
+    expect(isReminderDoneForDate(dailyRem, '2026-12-28')).toBe(false);
+    expect(getReminderStatus(dailyRem, now)).toBe('pending');
   });
 });

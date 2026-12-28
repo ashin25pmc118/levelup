@@ -1,6 +1,7 @@
 import { storage } from '../services/storageService';
 import { useSchedule, useSettings } from '../context/AppContext';
 import { formatDurationMinutes, getLocalDateKey } from '../utils/dateUtils';
+import { getReminderStatus } from '../services/notifications/notificationEngine';
 
 export interface HubStatusSummary {
   timetable: string;
@@ -8,7 +9,6 @@ export interface HubStatusSummary {
   pendingReminders: number;
   alarms: string;
   alarmTime: string;
-  bedside: string;
   water: string;
   waterCurrentMl: number;
   waterTargetMl: number;
@@ -61,7 +61,6 @@ export function computeHubStatusSummary(params: {
     pendingReminders: params.pendingReminders,
     alarms: alarmsStatus,
     alarmTime,
-    bedside: 'Tap to arm overnight',
     water: `${waterCurrentMl} of ${waterTargetMl} ml`,
     waterCurrentMl,
     waterTargetMl,
@@ -79,7 +78,7 @@ export function useHubStatus(): HubStatusSummary {
   const { activeTemplateName, todayEvents, reminders } = useSchedule();
   const { settings } = useSettings();
   const todayKey = getLocalDateKey();
-  const pendingReminders = reminders.filter(r => !r.isCompleted).length;
+  const pendingReminders = reminders.filter(r => getReminderStatus(r) === 'pending').length;
 
   return computeHubStatusSummary({
     todayKey,

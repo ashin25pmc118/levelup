@@ -3,6 +3,7 @@ import { App as CapApp } from '@capacitor/app';
 import { LocalNotifications } from '@capacitor/local-notifications';
 import { AlarmConfig, AppSettings, Reminder, TimetableEvent } from '../../types';
 import { getLocalDateKey, timeToMinutes } from '../../utils/dateUtils';
+import { isReminderDoneForDate, isReminderDueOnDate } from '../notifications/notificationEngine';
 
 export interface ExactAlarmPlugin {
   scheduleExactAlarm(options: {
@@ -145,8 +146,8 @@ export async function syncNativeLocalNotifications(params: {
     let nextId = 1001;
 
     for (const rem of params.reminders) {
-      if (rem.isCompleted) continue;
-      if (rem.recurringType !== 'daily' && rem.dueDate && rem.dueDate !== todayKey) continue;
+      if (isReminderDoneForDate(rem, todayKey)) continue;
+      if (!isReminderDueOnDate(rem, todayKey)) continue;
       const mins = timeToMinutes(rem.dueTime);
       const fireAt = new Date(now);
       fireAt.setHours(Math.floor(mins / 60), mins % 60, 0, 0);
@@ -163,7 +164,7 @@ export async function syncNativeLocalNotifications(params: {
     for (const ev of params.todayEvents) {
       if (ev.isCompleted || ev.isSkipped) continue;
       const lead = ev.reminderMinutes ?? 10;
-      if (lead <= 0) continue;
+      if (lead < 0) continue;
       const fireMin = timeToMinutes(ev.startTime) - lead;
       if (fireMin < 0) continue;
       const fireAt = new Date(now);
@@ -171,7 +172,7 @@ export async function syncNativeLocalNotifications(params: {
       if (fireAt.getTime() <= now.getTime()) continue;
       toSchedule.push({
         id: nextId++,
-        title: `Up next in ${lead} min: ${ev.title}`,
+        title: lead === 0 ? `Starting now: ${ev.title}` : `Up next in ${lead} min: ${ev.title}`,
         body: `${ev.startTime} - ${ev.endTime}`,
         schedule: { at: fireAt, allowWhileIdle: true },
         extra: { route: '/schedule/timetable' }

@@ -2,7 +2,6 @@ import React, { useEffect, useState } from 'react';
 import {
   AlarmClock,
   ArrowRight,
-  BedDouble,
   CheckCircle2,
   ChevronDown,
   ChevronUp,
@@ -354,11 +353,11 @@ export const TodayPage: React.FC<TodayPageProps> = ({ onNavigate }) => {
                 variant="secondary"
                 onClick={e => {
                   e.stopPropagation();
-                  onNavigate('/schedule/bedside');
+                  onNavigate('/schedule/reminders');
                 }}
                 className="!min-h-[38px] !px-3 !text-[13px] shrink-0"
               >
-                <BedDouble className="w-4 h-4" /> Bedside
+                Reminders
               </Button>
             </div>
 

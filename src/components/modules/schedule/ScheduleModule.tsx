@@ -11,6 +11,7 @@ import { TimetableModule } from '../timetable/TimetableModule';
 import { RemindersModule } from '../reminders/RemindersModule';
 import { sounds } from '../../../services/soundEffects';
 import { storage } from '../../../services/storageService';
+import { getReminderStatus } from '../../../services/notifications/notificationEngine';
 import { Card, PageHeader, Screen, SegmentedControl, StatusChip } from '../../../ui';
 
 export type ScheduleSubTab = 'timetable' | 'reminders' | 'alarms';
@@ -60,7 +61,7 @@ export const ScheduleModule: React.FC<ScheduleModuleProps> = ({
     onSubTabChange?.(next);
   };
 
-  const pendingRemindersCount = reminders.filter(r => !r.isCompleted).length;
+  const pendingRemindersCount = reminders.filter(r => getReminderStatus(r) === 'pending').length;
   const primaryAlarm = storage.getAlarms()[0];
 
   return (

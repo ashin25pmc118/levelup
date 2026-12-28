@@ -4,7 +4,6 @@ export type AppRoutePath =
   | '/schedule/timetable'
   | '/schedule/reminders'
   | '/schedule/alarms'
-  | '/schedule/bedside'
   | '/health'
   | '/health/water'
   | '/health/food'
@@ -43,7 +42,6 @@ export const ROUTE_TABLE: Record<AppRoutePath, RouteMeta> = {
   '/schedule/timetable': { path: '/schedule/timetable', title: 'Timetable', section: 'schedule', parent: '/schedule', parentLabel: 'Schedule' },
   '/schedule/reminders': { path: '/schedule/reminders', title: 'Reminders', section: 'schedule', parent: '/schedule', parentLabel: 'Schedule' },
   '/schedule/alarms': { path: '/schedule/alarms', title: 'Alarms & Wake Window', section: 'schedule', parent: '/schedule', parentLabel: 'Schedule' },
-  '/schedule/bedside': { path: '/schedule/bedside', title: 'Bedside Mode', section: 'fullscreen', parent: '/schedule', parentLabel: 'Schedule' },
 
   '/health': { path: '/health', title: 'Health', section: 'health' },
   '/health/water': { path: '/health/water', title: 'Water', section: 'health', parent: '/health', parentLabel: 'Health' },
@@ -97,8 +95,7 @@ export function resolveLegacyTabToRoute(tab: string, subTab?: string): AppRouteP
     case 'schedule':
     case 'timetable':
       if (subTab === 'reminders') return '/schedule/reminders';
-      if (subTab === 'alarms') return '/schedule/alarms';
-      if (subTab === 'bedside') return '/schedule/bedside';
+      if (subTab === 'alarms' || subTab === 'bedside') return '/schedule/alarms';
       if (subTab === 'timetable') return '/schedule/timetable';
       return subTab ? '/schedule/timetable' : '/schedule';
     case 'reminders':

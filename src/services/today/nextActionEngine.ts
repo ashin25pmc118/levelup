@@ -236,20 +236,20 @@ export function computeNextAction(ctx: NextActionContext): NextActionRecommendat
     };
   }
 
-  // 7. Evening Bedside / Recovery fallback
+  // 7. Evening Recovery fallback
   const enabledAlarm = ctx.alarms.find(a => a.enabled) || ctx.alarms[0];
   const isNightWindow = nowMinutes >= timeToMinutes('21:00');
   if (isNightWindow || enabledAlarm?.enabled) {
     return {
       kind: 'wind_down',
       badge: isNightWindow ? 'BEDTIME PREP' : 'WIND DOWN & PREP',
-      title: enabledAlarm ? `Start Bedside Mode for ${enabledAlarm.time}` : 'Journal, wind down & arm Bedside Mode',
+      title: enabledAlarm ? `Set phone alarm for ${enabledAlarm.time}` : 'Journal, wind down & prep tomorrow',
       subtitle: ctx.timetablePaused
-        ? 'Timetable paused for travel/hangout. Tap once to arm your morning alarm.'
-        : 'Keep your phone charging and tap once so Bedside Mode runs automatically overnight.',
-      ctaLabel: 'Start Bedside Mode',
+        ? 'Timetable paused for travel/hangout. Check tomorrow’s alarm before sleep.'
+        : 'Set your phone’s alarm app and review tomorrow’s schedule before sleep.',
+      ctaLabel: 'Review Alarms',
       targetTab: 'schedule',
-      targetSubTab: 'bedside',
+      targetSubTab: 'alarms',
       accent: 'indigo'
     };
   }
@@ -258,9 +258,9 @@ export function computeNextAction(ctx: NextActionContext): NextActionRecommendat
     badge: 'WIND DOWN & PREP',
     title: enabledAlarm ? `Review alarm (${enabledAlarm.time})` : 'Review recovery & sleep target',
     subtitle: 'Aim for 10:30 PM sleep (7–9 hours) for consistent morning energy.',
-    ctaLabel: 'Open Sleep & Bedside',
+    ctaLabel: 'Open Alarms',
     targetTab: 'schedule',
-    targetSubTab: 'bedside',
+    targetSubTab: 'alarms',
     accent: 'indigo'
   };
 }

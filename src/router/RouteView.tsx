@@ -8,7 +8,6 @@ const ScheduleHubPage = lazyWithRetry(() => import('../pages/schedule/ScheduleHu
 const TimetablePage = lazyWithRetry(() => import('../pages/schedule/TimetablePage').then(m => ({ default: m.TimetablePage })));
 const RemindersPage = lazyWithRetry(() => import('../pages/schedule/RemindersPage').then(m => ({ default: m.RemindersPage })));
 const AlarmsPage = lazyWithRetry(() => import('../pages/schedule/AlarmsPage').then(m => ({ default: m.AlarmsPage })));
-const BedsidePage = lazyWithRetry(() => import('../pages/schedule/BedsidePage').then(m => ({ default: m.BedsidePage })));
 
 const HealthHubPage = lazyWithRetry(() => import('../pages/health/HealthHubPage').then(m => ({ default: m.HealthHubPage })));
 const WaterPage = lazyWithRetry(() => import('../pages/health/WaterPage').then(m => ({ default: m.WaterPage })));
@@ -55,8 +54,6 @@ export const RouteView: React.FC<RouteViewProps> = ({ route, onNavigate, onBack 
         return <RemindersPage onNavigate={onNavigate} onBack={() => onNavigate('/schedule')} />;
       case '/schedule/alarms':
         return <AlarmsPage onNavigate={onNavigate} onBack={() => onNavigate('/schedule')} />;
-      case '/schedule/bedside':
-        return <BedsidePage onBack={onBack} />;
       case '/health':
         return <HealthHubPage onNavigate={onNavigate} />;
       case '/health/water':

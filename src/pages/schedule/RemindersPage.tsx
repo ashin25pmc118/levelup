@@ -3,6 +3,7 @@ import { AppRoutePath } from '../../router/routes';
 import { useAwardXP, useSchedule } from '../../context/AppContext';
 import { RemindersModule } from '../../components/modules/reminders/RemindersModule';
 import { SchedulePageWrapper } from './scheduleTabs';
+import { getReminderStatus } from '../../services/notifications/notificationEngine';
 
 interface RemindersPageProps {
   onNavigate: (to: AppRoutePath) => void;
@@ -12,7 +13,7 @@ interface RemindersPageProps {
 export const RemindersPage: React.FC<RemindersPageProps> = ({ onNavigate, onBack }) => {
   const { reminders, saveReminders } = useSchedule();
   const awardXP = useAwardXP();
-  const pending = reminders.filter(r => !r.isCompleted).length;
+  const pending = reminders.filter(r => getReminderStatus(r) === 'pending').length;
 
   return (
     <SchedulePageWrapper

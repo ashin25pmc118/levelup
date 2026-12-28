@@ -1,5 +1,5 @@
 import React from 'react';
-import { AlarmClock, BedDouble, Bell, Calendar } from 'lucide-react';
+import { AlarmClock, Bell, Calendar } from 'lucide-react';
 import { HubPage, StatusChip } from '../../ui';
 import { AppRoutePath } from '../../router/routes';
 import { useHubStatus } from '../../hooks/useHubStatus';
@@ -14,7 +14,7 @@ export const ScheduleHubPage: React.FC<ScheduleHubPageProps> = ({ onNavigate }) 
   return (
     <HubPage
       title="Schedule"
-      subtitle="Timetable, reminders, alarms and overnight bedside mode"
+      subtitle="Timetable, reminders and morning alarms"
       cards={[
         {
           icon: <Calendar className="w-5 h-5" />,
@@ -41,13 +41,6 @@ export const ScheduleHubPage: React.FC<ScheduleHubPageProps> = ({ onNavigate }) 
           title: 'Alarms & Wake Window',
           status: status.alarms,
           to: '/schedule/alarms',
-          onNavigate
-        },
-        {
-          icon: <BedDouble className="w-5 h-5" />,
-          title: 'Bedside Mode',
-          status: status.bedside,
-          to: '/schedule/bedside',
           onNavigate
         }
       ]}

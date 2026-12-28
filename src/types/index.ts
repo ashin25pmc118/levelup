@@ -292,6 +292,7 @@ export interface Reminder {
   recurringType: 'none' | 'daily' | 'weekly';
   timetableEventId?: string;
   isCompleted: boolean;
+  lastCompletedDate?: string | null; // YYYY-MM-DD (local date)
   isSnoozed?: boolean;
   snoozeUntil?: string;
   notes?: string;

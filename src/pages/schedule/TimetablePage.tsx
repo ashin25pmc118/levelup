@@ -3,6 +3,7 @@ import { AppRoutePath } from '../../router/routes';
 import { useAppContext, useAwardXP, useSchedule } from '../../context/AppContext';
 import { TimetableModule } from '../../components/modules/timetable/TimetableModule';
 import { SchedulePageWrapper } from './scheduleTabs';
+import { getReminderStatus } from '../../services/notifications/notificationEngine';
 
 interface TimetablePageProps {
   onNavigate: (to: AppRoutePath | string, subTab?: string) => void;
@@ -13,7 +14,7 @@ export const TimetablePage: React.FC<TimetablePageProps> = ({ onNavigate, onBack
   const { templates, saveTemplates, events, saveEvents, dateModes, saveDateModes, reminders } = useSchedule();
   const { settings, updateSettings, reloadAllData } = useAppContext();
   const awardXP = useAwardXP();
-  const pending = reminders.filter(r => !r.isCompleted).length;
+  const pending = reminders.filter(r => getReminderStatus(r) === 'pending').length;
 
   return (
     <SchedulePageWrapper

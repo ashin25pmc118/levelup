@@ -156,6 +156,7 @@ export const TimetableModule: React.FC<TimetableModuleProps> = ({
   const [eventCategory, setEventCategory] = useState<TimetableCategory>('college');
   const [eventNotes, setEventNotes] = useState('');
   const [eventXp, setEventXp] = useState(30);
+  const [eventReminderMinutes, setEventReminderMinutes] = useState(10);
 
   // Auto-adjust suggested XP when time changes
   const handleStartTimeChange = (newStart: string) => {
@@ -217,6 +218,7 @@ export const TimetableModule: React.FC<TimetableModuleProps> = ({
     setEventCategory(activeTemplate.category);
     setEventNotes('');
     setEventXp(30);
+    setEventReminderMinutes(10);
     setIsEventModalOpen(true);
   };
 
@@ -229,6 +231,7 @@ export const TimetableModule: React.FC<TimetableModuleProps> = ({
     setEventCategory(event.category);
     setEventNotes(event.notes || '');
     setEventXp(event.xpAwarded || calculateSuggestedXp(event.startTime, event.endTime));
+    setEventReminderMinutes(event.reminderMinutes ?? 10);
     setIsEventModalOpen(true);
   };
 
@@ -253,7 +256,8 @@ export const TimetableModule: React.FC<TimetableModuleProps> = ({
             endTime,
             category: eventCategory,
             notes: eventNotes.trim(),
-            xpAwarded: eventXp
+            xpAwarded: eventXp,
+            reminderMinutes: eventReminderMinutes
           };
         }
         return ev;
@@ -271,6 +275,7 @@ export const TimetableModule: React.FC<TimetableModuleProps> = ({
         icon: 'Clock',
         notes: eventNotes.trim(),
         xpAwarded: eventXp,
+        reminderMinutes: eventReminderMinutes,
         isCompleted: false
       };
       onSaveEvents([...events, newEvent]);
@@ -871,15 +876,32 @@ export const TimetableModule: React.FC<TimetableModuleProps> = ({
                 </div>
               </div>
 
-              <div>
-                <label className="block text-xs font-bold text-muted mb-1">Notes / Location (Optional)</label>
-                <input
-                  type="text"
-                  value={eventNotes}
-                  onChange={e => setEventNotes(e.target.value)}
-                  placeholder="Classroom, chapter or objectives..."
-                  className="w-full px-3 py-2 text-sm rounded-xl bg-bg border border-border focus:border-cyan-500 focus:outline-none text-white"
-                />
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-bold text-muted mb-1">Notification Alert</label>
+                  <select
+                    value={eventReminderMinutes}
+                    onChange={e => setEventReminderMinutes(Number(e.target.value))}
+                    className="w-full px-3 py-2 text-sm rounded-xl bg-bg border border-border focus:border-cyan-500 focus:outline-none text-white"
+                  >
+                    <option value={-1}>Off</option>
+                    <option value={0}>At start time</option>
+                    <option value={5}>5 min before</option>
+                    <option value={10}>10 min before</option>
+                    <option value={15}>15 min before</option>
+                    <option value={30}>30 min before</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-xs font-bold text-muted mb-1">Notes / Location (Optional)</label>
+                  <input
+                    type="text"
+                    value={eventNotes}
+                    onChange={e => setEventNotes(e.target.value)}
+                    placeholder="Classroom, chapter..."
+                    className="w-full px-3 py-2 text-sm rounded-xl bg-bg border border-border focus:border-cyan-500 focus:outline-none text-white"
+                  />
+                </div>
               </div>
 
               <div className="flex items-center justify-end gap-2 pt-2">

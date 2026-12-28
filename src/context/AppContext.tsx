@@ -20,7 +20,12 @@ import { storage } from '../services/storageService';
 import { sounds } from '../services/soundEffects';
 import { checkAchievements, processXPGain } from '../services/rpgEngine';
 import { getLocalDateKey } from '../utils/dateUtils';
-import { dispatchSystemNotification, evaluateDueNotifications } from '../services/notifications/notificationEngine';
+import {
+  dispatchSystemNotification,
+  evaluateDueNotifications,
+  loadSentNotificationKeys,
+  saveSentNotificationKeys
+} from '../services/notifications/notificationEngine';
 import { syncNativeLocalNotifications } from '../services/native/capacitorBridge';
 import {
   isTimetablePausedForDate,
@@ -117,7 +122,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const [toasts, setToasts] = useState<SystemToast[]>([]);
   const [levelUpProfile, setLevelUpProfile] = useState<UserProfile | null>(null);
   const [showOnboarding, setShowOnboarding] = useState<boolean>(() => !settings.onboardingCompleted);
-  const sentNotifKeysRef = React.useRef<Set<string>>(new Set());
+  const [todayStr, setTodayStr] = useState<string>(() => getLocalDateKey());
+  const sentNotifKeysRef = React.useRef<Set<string>>(loadSentNotificationKeys(todayStr));
 
   const [systemPrefersDark, setSystemPrefersDark] = useState<boolean>(() =>
     typeof window !== 'undefined' && window.matchMedia
@@ -137,47 +143,101 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     sounds.setSettings(settings.soundEnabled, settings.soundVolume);
   }, [settings]);
 
-  // Background in-app notification scheduler (reminders, upcoming classes, smart hydration)
+  useEffect(() => {
+    const refreshTodayKey = () => {
+      const nextKey = getLocalDateKey();
+      setTodayStr(prev => {
+        if (prev !== nextKey) {
+          sentNotifKeysRef.current = loadSentNotificationKeys(nextKey);
+        }
+        return nextKey;
+      });
+    };
+    const intervalId = window.setInterval(refreshTodayKey, 30_000);
+    const onFocusOrVisible = () => {
+      if (document.visibilityState !== 'hidden') {
+        refreshTodayKey();
+      }
+    };
+    window.addEventListener('focus', onFocusOrVisible);
+    document.addEventListener('visibilitychange', onFocusOrVisible);
+    return () => {
+      window.clearInterval(intervalId);
+      window.removeEventListener('focus', onFocusOrVisible);
+      document.removeEventListener('visibilitychange', onFocusOrVisible);
+    };
+  }, []);
+
+  const activeTemplate = useMemo(
+    () =>
+      resolveActiveTemplateForDate({
+        dateKey: todayStr,
+        dateModes,
+        templates,
+        weekendAutoSwitch: settings.weekendAutoSwitch ?? true
+      }),
+    [todayStr, dateModes, templates, settings.weekendAutoSwitch]
+  );
+  const pauseState = useMemo(
+    () => isTimetablePausedForDate(todayStr, settings, activeTemplate),
+    [todayStr, settings, activeTemplate]
+  );
+  const todayEvents = useMemo(
+    () =>
+      resolveEventsForDate({
+        events,
+        templateId: activeTemplate?.id,
+        dateKey: todayStr,
+        paused: pauseState.paused
+      }),
+    [events, activeTemplate?.id, todayStr, pauseState.paused]
+  );
+
+  // Background in-app notification scheduler (reminders, resolved timetable events, smart hydration)
   useEffect(() => {
     if (!settings.notificationsEnabled) return;
     const runCheck = () => {
+      const currentDayKey = getLocalDateKey();
       const due = evaluateDueNotifications({
         settings,
         profile,
         hydration: storage.getHydrationState(),
         reminders,
-        todayEvents: events.filter(e => {
-          const todayStr = getLocalDateKey();
-          const mapping = dateModes.find(m => m.date === todayStr);
-          const def = templates.find(t => t.isDefault) || templates[0];
-          const activeId = mapping?.templateId || def?.id;
-          return e.templateId === activeId;
-        }),
+        todayEvents,
         sentKeys: sentNotifKeysRef.current
       });
 
-      due.forEach(item => {
-        sentNotifKeysRef.current.add(item.key);
-        dispatchSystemNotification(item.title, item.body, item.tag);
-        addToast({ type: 'stat', title: item.title, description: item.body });
-      });
+      if (due.length > 0) {
+        due.forEach(item => {
+          sentNotifKeysRef.current.add(item.key);
+          dispatchSystemNotification(item.title, item.body, item.tag);
+          addToast({ type: 'stat', title: item.title, description: item.body });
+        });
+        saveSentNotificationKeys(sentNotifKeysRef.current, currentDayKey);
+      }
     };
 
     runCheck();
-    const todayStr = getLocalDateKey();
-    const mapping = dateModes.find(m => m.date === todayStr);
-    const def = templates.find(t => t.isDefault) || templates[0];
-    const activeId = mapping?.templateId || def?.id;
-    const activeEvents = events.filter(e => e.templateId === activeId);
     syncNativeLocalNotifications({
       settings,
       reminders,
-      todayEvents: activeEvents
+      todayEvents
     }).catch(() => {});
 
+    const onFocusOrVisible = () => {
+      if (document.visibilityState !== 'hidden') {
+        runCheck();
+      }
+    };
+    window.addEventListener('focus', onFocusOrVisible);
+    document.addEventListener('visibilitychange', onFocusOrVisible);
     const timer = setInterval(runCheck, 30000);
-    return () => clearInterval(timer);
-  }, [settings, profile, reminders, events, dateModes, templates]);
+    return () => {
+      clearInterval(timer);
+      window.removeEventListener('focus', onFocusOrVisible);
+      document.removeEventListener('visibilitychange', onFocusOrVisible);
+    };
+  }, [settings, profile, reminders, todayEvents]);
 
   const resolvedIsLight =
     settings.theme === 'light' ||
@@ -324,32 +384,6 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     storage.saveEvents(updated);
     setEvents(updated);
   };
-
-  const todayStr = useMemo(() => getLocalDateKey(), []);
-  const activeTemplate = useMemo(
-    () =>
-      resolveActiveTemplateForDate({
-        dateKey: todayStr,
-        dateModes,
-        templates,
-        weekendAutoSwitch: settings.weekendAutoSwitch ?? true
-      }),
-    [todayStr, dateModes, templates, settings.weekendAutoSwitch]
-  );
-  const pauseState = useMemo(
-    () => isTimetablePausedForDate(todayStr, settings, activeTemplate),
-    [todayStr, settings, activeTemplate]
-  );
-  const todayEvents = useMemo(
-    () =>
-      resolveEventsForDate({
-        events,
-        templateId: activeTemplate?.id,
-        dateKey: todayStr,
-        paused: pauseState.paused
-      }),
-    [events, activeTemplate?.id, todayStr, pauseState.paused]
-  );
 
   const activeTemplateDisplayName = pauseState.paused
     ? pauseState.reason === 'travel'

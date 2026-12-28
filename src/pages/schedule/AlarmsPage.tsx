@@ -3,6 +3,7 @@ import { AppRoutePath } from '../../router/routes';
 import { useAwardXP, useSchedule } from '../../context/AppContext';
 import { WakeModule } from '../../components/modules/wake/WakeModule';
 import { SchedulePageWrapper } from './scheduleTabs';
+import { getReminderStatus } from '../../services/notifications/notificationEngine';
 
 interface AlarmsPageProps {
   onNavigate: (to: AppRoutePath) => void;
@@ -12,7 +13,7 @@ interface AlarmsPageProps {
 export const AlarmsPage: React.FC<AlarmsPageProps> = ({ onNavigate, onBack }) => {
   const { reminders } = useSchedule();
   const awardXP = useAwardXP();
-  const pending = reminders.filter(r => !r.isCompleted).length;
+  const pending = reminders.filter(r => getReminderStatus(r) === 'pending').length;
 
   return (
     <SchedulePageWrapper
@@ -23,7 +24,6 @@ export const AlarmsPage: React.FC<AlarmsPageProps> = ({ onNavigate, onBack }) =>
       onBack={onBack}
     >
       <WakeModule
-        onStartBedsideMode={() => onNavigate('/schedule/bedside')}
         onAwardXP={(amt, desc, stat) => awardXP(amt, desc, stat)}
       />
     </SchedulePageWrapper>

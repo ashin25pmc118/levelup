@@ -2,7 +2,6 @@ import React, { useState } from 'react';
 import {
   AlarmClock,
   AlertTriangle,
-  BedDouble,
   Bell,
   CheckCircle2,
   Music,
@@ -27,7 +26,6 @@ import { PrintableQRView } from './PrintableQRView';
 import { WakeGameFlow } from './WakeGameFlow';
 
 interface WakeModuleProps {
-  onStartBedsideMode: (alarm: AlarmConfig) => void;
   onAwardXP: (amount: number, description: string, stat: StatType) => void;
 }
 
@@ -41,7 +39,6 @@ const CHALLENGE_LABELS: { id: WakeChallengeType; label: string }[] = [
 ];
 
 export const WakeModule: React.FC<WakeModuleProps> = ({
-  onStartBedsideMode,
   onAwardXP
 }) => {
   const [alarms, setAlarms] = useState<AlarmConfig[]>(() => storage.getAlarms());
@@ -101,10 +98,10 @@ export const WakeModule: React.FC<WakeModuleProps> = ({
         <div>
           <div className="flex items-center gap-2">
             <AlarmClock className="w-5 h-5 text-amber-400" />
-            <h3 className="text-base font-black text-white">Alarms, Wake Window & Bedside Mode</h3>
+            <h3 className="text-base font-black text-white">Alarms & Wake Window</h3>
           </div>
           <p className="text-xs text-muted mt-0.5">
-            Keep Bedside Mode open while charging. Always keep a Backup Clock alarm on your phone.
+            Plan your morning wake window and always keep a Backup Clock alarm on your phone.
           </p>
         </div>
 
@@ -126,15 +123,6 @@ export const WakeModule: React.FC<WakeModuleProps> = ({
             className="px-3 py-2 rounded-xl bg-bg border border-border text-xs font-bold text-cyan-300 flex items-center gap-1.5"
           >
             <QrCode className="w-3.5 h-3.5" /> Printable QR
-          </button>
-          <button
-            onClick={() => {
-              sounds.playClick();
-              onStartBedsideMode(alarm);
-            }}
-            className="px-4 py-2 rounded-xl bg-amber-400 hover:bg-amber-300 text-accent-fg text-xs font-black flex items-center gap-1.5"
-          >
-            <BedDouble className="w-4 h-4" /> Start Bedside Mode
           </button>
         </div>
       </div>

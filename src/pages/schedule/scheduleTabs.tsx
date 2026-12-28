@@ -6,8 +6,7 @@ export function useScheduleTabs(pendingReminders: number): SiblingTabItem[] {
   return [
     { path: '/schedule/timetable', label: 'Timetable' },
     { path: '/schedule/reminders', label: 'Reminders', badge: pendingReminders || undefined },
-    { path: '/schedule/alarms', label: 'Alarms' },
-    { path: '/schedule/bedside', label: 'Bedside' }
+    { path: '/schedule/alarms', label: 'Alarms' }
   ];
 }
 

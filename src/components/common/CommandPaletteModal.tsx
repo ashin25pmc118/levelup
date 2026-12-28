@@ -1,6 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
-  BedDouble,
   Cloud,
   Command,
   Droplets,
@@ -67,18 +66,6 @@ export const CommandPaletteModal: React.FC<CommandPaletteModalProps> = ({
         icon: <Droplets className="w-4 h-4 text-accent" />,
         run: () => {
           onQuickWater250();
-          onClose();
-        }
-      },
-      {
-        id: 'act_bedside',
-        label: 'Start Bedside Mode',
-        description: 'Open dim wake clock & alarm screen',
-        group: 'Quick action',
-        keywords: 'bedside sleep alarm night clock',
-        icon: <BedDouble className="w-4 h-4 text-accent" />,
-        run: () => {
-          onNavigate('/schedule/bedside');
           onClose();
         }
       },

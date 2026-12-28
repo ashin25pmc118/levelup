@@ -282,7 +282,7 @@ export const KOCHI_WORK_EVENTS: TimetableEvent[] = [
     templateId: 'tmpl_work',
     startTime: '22:15',
     endTime: '22:30',
-    title: 'Journal, wind down & start Bedside Mode',
+    title: 'Journal, wind down & set morning alarm',
     category: 'personal',
     color: '#6366f1',
     icon: 'Moon',
