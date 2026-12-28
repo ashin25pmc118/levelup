@@ -51,94 +51,68 @@ async function main() {
       ...(executablePath ? { executablePath } : {})
     });
 
-    // 1. Phone viewport: mount, onboarding dismissal, scroll, back nav, and zero overflow
     const phoneCtx = await browser.newContext({ viewport: { width: 390, height: 844 } });
     const page = await phoneCtx.newPage();
     const errors = [];
     page.on('pageerror', err => errors.push(err.message));
 
-    await page.addInitScript(() => {
-      localStorage.setItem('levelup_onboarding_completed', 'true');
-    });
-
-    await page.goto(`${BASE_URL}/#/today`, { waitUntil: 'networkidle' });
+    // 1. Home page on phone
+    await page.goto(`${BASE_URL}/#/`, { waitUntil: 'networkidle' });
     await page.waitForSelector('h1', { timeout: 10000 });
+    const homeOverflow = await page.evaluate(
+      () => document.documentElement.scrollWidth > window.innerWidth + 1
+    );
+    if (homeOverflow) throw new Error('Horizontal overflow on Home page');
 
-    const scrollMetrics = await page.evaluate(() => {
-      window.scrollTo(0, 320);
-      const docEl = document.scrollingElement;
-      return {
-        tagName: docEl ? docEl.tagName : null,
-        scrollY: window.scrollY,
-        scrollWidth: document.documentElement.scrollWidth,
-        innerWidth: window.innerWidth,
-        fontFamily: getComputedStyle(document.body).fontFamily
-      };
-    });
+    // Click main CTA "Try a task"
+    await page.getByRole('button', { name: 'Try a task' }).first().click();
+    await page.waitForSelector('text=Question 1 of 3', { timeout: 5000 });
 
-    if (scrollMetrics.tagName !== 'HTML') {
-      throw new Error(`Expected HTML scrollingElement, got ${scrollMetrics.tagName}`);
-    }
-    if (scrollMetrics.scrollY <= 0) {
-      throw new Error(`Vertical scroll failed on #/today (scrollY=${scrollMetrics.scrollY})`);
-    }
-    if (scrollMetrics.scrollWidth > scrollMetrics.innerWidth + 1) {
-      throw new Error(`Horizontal overflow detected: ${scrollMetrics.scrollWidth} > ${scrollMetrics.innerWidth}`);
-    }
+    // Switch to Memory tab and start
+    await page.getByRole('tab', { name: 'Memory' }).click();
+    await page.getByRole('button', { name: 'Start memory' }).click();
+    await page.waitForSelector('text=Watch carefully...', { timeout: 5000 });
 
-    // Test +250 ml water quick-add persists to localStorage
-    await page.getByRole('button', { name: '+250 ml', exact: true }).click();
-    await page.waitForTimeout(200);
-    const hydrationMl = await page.evaluate(() => {
-      const raw = localStorage.getItem('levelup_hydration_state');
-      return raw ? JSON.parse(raw).currentMl : 0;
-    });
-    if (hydrationMl < 250) {
-      throw new Error(`Expected hydration currentMl >= 250 after quick-add, got ${hydrationMl}`);
+    // 2. My Day: add task, edit, tick off, set wake time, reload to verify persistence
+    await page.getByRole('button', { name: 'My Day' }).first().click();
+    await page.waitForSelector('h1:has-text("My Day")', { timeout: 5000 });
+
+    await page.fill('input[aria-label="Wake time"]', '07:00');
+    await page.getByRole('button', { name: 'Add task' }).click();
+    await page.fill('input[aria-label="Task name"]', 'Morning walk');
+    await page.fill('input[id="new-task-time"]', '07:30');
+    await page.getByRole('button', { name: 'Save task' }).click();
+    await page.waitForSelector('text=Morning walk', { timeout: 5000 });
+
+    // Tick off
+    await page.getByRole('button', { name: 'Tick off Morning walk' }).click();
+
+    // Reload browser and confirm task + wake time are still there
+    await page.reload({ waitUntil: 'networkidle' });
+    await page.waitForSelector('text=Morning walk', { timeout: 5000 });
+    const wakeVal = await page.inputValue('input[aria-label="Wake time"]');
+    if (wakeVal !== '07:00') {
+      throw new Error(`Expected persisted wake time 07:00, got ${wakeVal}`);
     }
 
-    // Test hub -> subpage -> browser Back navigation
-    await page.goto(`${BASE_URL}/#/schedule`, { waitUntil: 'networkidle' });
-    await page.goto(`${BASE_URL}/#/schedule/alarms`, { waitUntil: 'networkidle' });
-    await page.waitForSelector('text=Alarms', { timeout: 5000 });
-    await page.goBack();
-    await page.waitForTimeout(200);
-    if (!page.url().endsWith('#/schedule')) {
-      throw new Error(`Expected browser Back to return to #/schedule, got ${page.url()}`);
-    }
+    // 3. Help and Privacy pages
+    await page.getByRole('button', { name: 'Help' }).first().click();
+    await page.waitForSelector('text=Android app setup (coming soon)', { timeout: 5000 });
+    await page.getByRole('button', { name: 'Privacy' }).first().click();
+    await page.waitForSelector('text=No camera or photos', { timeout: 5000 });
+
+    const finalOverflow = await page.evaluate(
+      () => document.documentElement.scrollWidth > window.innerWidth + 1
+    );
+    if (finalOverflow) throw new Error('Horizontal overflow detected on Privacy page');
 
     await phoneCtx.close();
-
-    // 2. Desktop viewport: Command Palette (Ctrl+K)
-    const desktopCtx = await browser.newContext({ viewport: { width: 1280, height: 800 } });
-    const dPage = await desktopCtx.newPage();
-    dPage.on('pageerror', err => errors.push(err.message));
-    await dPage.addInitScript(() => {
-      localStorage.setItem('levelup_onboarding_completed', 'true');
-    });
-    await dPage.goto(`${BASE_URL}/#/today`, { waitUntil: 'networkidle' });
-    await dPage.waitForSelector('h1', { timeout: 10000 });
-
-    await dPage.keyboard.press('Control+k');
-    await dPage.waitForSelector('input[aria-label="Search commands and pages"]', { timeout: 5000 });
-    await dPage.fill('input[aria-label="Search commands and pages"]', 'Bedside Mode');
-    await dPage.keyboard.press('Enter');
-    await dPage.waitForTimeout(250);
-    if (!dPage.url().endsWith('#/schedule/bedside')) {
-      throw new Error(`Expected Command Palette to jump to #/schedule/bedside, got ${dPage.url()}`);
-    }
-
-    await desktopCtx.close();
 
     if (errors.length > 0) {
       throw new Error(`Uncaught runtime page errors:\n${errors.join('\n')}`);
     }
 
-    console.log('Playwright E2E passed:', {
-      scrollY: scrollMetrics.scrollY,
-      hydrationMlAfterQuickAdd: hydrationMl,
-      fontFamily: scrollMetrics.fontFamily
-    });
+    console.log('Phone E2E passed cleanly!');
   } finally {
     if (browser) await browser.close();
     if (process.platform === 'win32' && server.pid) {

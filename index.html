@@ -1,150 +1,31 @@
 <!doctype html>
-<html lang="en" class="dark">
+<html lang="en">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-    <meta name="theme-color" content="#0B1220" />
+    <meta name="theme-color" content="#081226" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-    <meta name="description" content="Level Up: Personal Life OS — Real-Life Character Progression System" />
+    <meta name="description" content="Wake sharp and plan your day. Phone-first daily tasks in your browser; Android alarm app coming soon." />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <link rel="alternate icon" type="image/png" href="/icon-192.png" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     <link rel="manifest" href="/manifest.json" />
-    <title>Level Up: Personal Life OS | Real-Life RPG</title>
-    <script>
-      // Self-healing handler for stale chunk cache or network mismatch
-      function triggerAppAutoRecovery(reason) {
-        console.warn('[Auto-Recovery] Triggering fresh reload due to:', reason);
-        var key = 'levelup_last_chunk_reload';
-        var lastReload = parseInt(sessionStorage.getItem(key) || '0', 10);
-        if (Date.now() - lastReload > 8000) {
-          sessionStorage.setItem(key, String(Date.now()));
-          if ('serviceWorker' in navigator) {
-            navigator.serviceWorker.getRegistrations().then(function (regs) {
-              regs.forEach(function (r) { r.unregister(); });
-            });
-          }
-          if ('caches' in window) {
-            caches.keys().then(function (names) {
-              names.forEach(function (name) { caches.delete(name); });
-            }).finally(function () {
-              window.location.replace(window.location.origin + window.location.pathname + '?reload=' + Date.now());
-            });
-          } else {
-            window.location.replace(window.location.origin + window.location.pathname + '?reload=' + Date.now());
-          }
-        }
-      }
-
-      // 1. Vite specific dynamic chunk preload error
-      window.addEventListener('vite:preloadError', function (event) {
-        event.preventDefault();
-        triggerAppAutoRecovery('vite:preloadError');
-      });
-
-      // 2. Unhandled Promise Rejections (catches: Failed to fetch dynamically imported module)
-      window.addEventListener('unhandledrejection', function (event) {
-        var reason = event && event.reason;
-        var msg = (reason && (reason.message || reason.stack)) ? String(reason.message || reason.stack) : String(reason || '');
-        if (/dynamically imported module|Loading chunk|Failed to fetch/i.test(msg)) {
-          event.preventDefault();
-          triggerAppAutoRecovery('unhandledrejection: ' + msg);
-        }
-      });
-
-      // 3. Script error events
-      window.addEventListener('error', function (event) {
-        var msg = (event && event.message) ? String(event.message) : '';
-        var target = event && event.target;
-        var isScriptError = target && target.tagName === 'SCRIPT';
-        if (/dynamically imported module|Loading chunk|Failed to fetch/i.test(msg) ||
-            (isScriptError && target.src && target.src.indexOf('/assets/') !== -1)) {
-          triggerAppAutoRecovery('error: ' + (msg || (target && target.src)));
-        }
-      }, true);
-
-      // 4. Service Worker message (when SW detects a 404 on an asset chunk)
-      if ('serviceWorker' in navigator) {
-        navigator.serviceWorker.addEventListener('message', function (event) {
-          if (event.data && event.data.type === 'CHUNK_NOT_FOUND') {
-            triggerAppAutoRecovery('sw:CHUNK_NOT_FOUND ' + event.data.url);
-          }
-        });
-      }
-    </script>
+    <title>WakeSharp — Simple Morning &amp; Day Planner</title>
   </head>
-  <body class="bg-[#030712] text-slate-100 antialiased selection:bg-cyan-500 selection:text-slate-950">
+  <body class="bg-[#081226] text-white antialiased">
     <noscript>
-      <div style="padding: 24px; text-align: center; color: #f87171; background: #0f172a; font-family: sans-serif;">
+      <div style="padding: 24px; text-align: center; color: #ffffff; background: #081226; font-family: sans-serif;">
         <h2>JavaScript Required</h2>
-        <p>Level Up: Personal Life OS requires JavaScript to run. Please enable JavaScript in your browser settings.</p>
+        <p>Please enable JavaScript in your browser to use this site.</p>
       </div>
     </noscript>
     <div id="root">
-      <!-- Instant pre-React loading screen -->
-      <div style="min-height: 100dvh; display: flex; flex-direction: column; align-items: center; justify-content: center; background: #030712; color: #94a3b8; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; text-align: center; padding: 20px;">
-        <div style="position: relative; width: 72px; height: 72px; margin-bottom: 20px; display: flex; align-items: center; justify-content: center;">
-          <div style="position: absolute; inset: -8px; border-radius: 20px; background: radial-gradient(circle, rgba(6,182,212,0.25) 0%, rgba(3,7,18,0) 70%); filter: blur(6px); animation: pulseGlow 2s ease-in-out infinite alternate;"></div>
-          <img src="/logo.png" alt="Level Up Infinity" style="width: 64px; height: 64px; object-fit: contain; filter: drop-shadow(0 0 10px rgba(255,255,255,0.45)); animation: pulseLogo 2s ease-in-out infinite alternate;" />
-        </div>
-        <div style="font-weight: 900; letter-spacing: 0.15em; color: #ffffff; font-size: 17px; margin-bottom: 6px;">LEVEL UP: LIFE OS</div>
-        <div style="font-size: 11px; color: #06b6d4; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase;">Initializing Character Engine...</div>
-        
-        <div id="loading-recovery-ui" style="display: none; margin-top: 24px; text-align: center;">
-          <p style="font-size: 11px; color: #94a3b8; margin-bottom: 10px; font-weight: 500;">
-            Taking longer than usual?
-          </p>
-          <button id="btn-force-reload" onclick="forceAppRefresh()" style="background: linear-gradient(135deg, #06b6d4, #0284c7); color: #030712; font-size: 11px; font-weight: 800; letter-spacing: 0.05em; text-transform: uppercase; padding: 8px 16px; border: none; border-radius: 9999px; cursor: pointer; box-shadow: 0 4px 14px rgba(6,182,212,0.35);">
-            Refresh & Clear Cache
-          </button>
-        </div>
-
-        <style>
-          @keyframes pulseLogo { 0% { transform: scale(0.96); opacity: 0.85; } 100% { transform: scale(1.04); opacity: 1; } }
-          @keyframes pulseGlow { 0% { opacity: 0.4; } 100% { opacity: 0.9; } }
-        </style>
+      <div style="min-height: 100dvh; display: flex; flex-direction: column; align-items: center; justify-content: center; background: #081226; color: #cbd5e1; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; text-align: center; padding: 20px;">
+        <div style="font-weight: 800; color: #ffffff; font-size: 20px; margin-bottom: 6px;">WakeSharp</div>
+        <div style="font-size: 13px; color: #fb923c; font-weight: 600;">Loading...</div>
       </div>
     </div>
-    <script>
-      function forceAppRefresh() {
-        try {
-          if ('serviceWorker' in navigator) {
-            navigator.serviceWorker.getRegistrations().then(function (regs) {
-              regs.forEach(function (r) { r.unregister(); });
-            });
-          }
-          if ('caches' in window) {
-            caches.keys().then(function (names) {
-              names.forEach(function (name) { caches.delete(name); });
-            }).finally(function () {
-              window.location.href = window.location.origin + window.location.pathname + '?refresh=' + Date.now();
-            });
-          } else {
-            window.location.reload(true);
-          }
-        } catch (e) {
-          window.location.reload(true);
-        }
-      }
-
-      // Show recovery button if React hasn't mounted after 3.8 seconds
-      setTimeout(function () {
-        if (!window.__REACT_MOUNTED__) {
-          var el = document.getElementById('loading-recovery-ui');
-          if (el) el.style.display = 'block';
-        }
-      }, 3800);
-    </script>
     <script type="module" src="/src/main.tsx"></script>
-    <script>
-      if ('serviceWorker' in navigator && window.location.protocol.startsWith('http')) {
-        window.addEventListener('load', () => {
-          navigator.serviceWorker.register('/sw.js').then((reg) => {
-            reg.update().catch(() => {});
-          }).catch(() => {});
-        });
-      }
-    </script>
   </body>
 </html>
