@@ -1,7 +1,7 @@
 import React from 'react';
-import { CalendarCheck2, Gamepad2, HelpCircle, Home, ShieldCheck } from 'lucide-react';
+import { CalendarCheck2, Settings } from 'lucide-react';
 
-export type PageRoute = '/' | '/day' | '/try' | '/help' | '/privacy';
+export type PageRoute = '/today' | '/settings';
 
 interface NavItem {
   route: PageRoute;
@@ -10,20 +10,23 @@ interface NavItem {
 }
 
 const NAV_ITEMS: NavItem[] = [
-  { route: '/', label: 'Home', icon: Home },
-  { route: '/day', label: 'My Day', icon: CalendarCheck2 },
-  { route: '/try', label: 'Try a task', icon: Gamepad2 },
-  { route: '/help', label: 'Help', icon: HelpCircle },
-  { route: '/privacy', label: 'Privacy', icon: ShieldCheck }
+  { route: '/today', label: 'Today', icon: CalendarCheck2 },
+  { route: '/settings', label: 'Settings', icon: Settings }
 ];
 
 interface LayoutProps {
   currentRoute: PageRoute;
+  todayLabel: string;
   onNavigate: (route: PageRoute) => void;
   children: React.ReactNode;
 }
 
-export const Layout: React.FC<LayoutProps> = ({ currentRoute, onNavigate, children }) => {
+export const Layout: React.FC<LayoutProps> = ({
+  currentRoute,
+  todayLabel,
+  onNavigate,
+  children
+}) => {
   return (
     <div className="min-h-dvh bg-[#081226] text-white flex flex-col">
       {/* Top Bar */}
@@ -31,12 +34,14 @@ export const Layout: React.FC<LayoutProps> = ({ currentRoute, onNavigate, childr
         <div className="max-w-xl mx-auto px-4 h-14 flex items-center justify-between gap-3">
           <button
             type="button"
-            onClick={() => onNavigate('/')}
+            onClick={() => onNavigate('/today')}
             className="flex items-center gap-2.5 text-left focus:outline-none"
           >
             <span className="w-3 h-3 rounded-full bg-orange-500 shrink-0" aria-hidden="true" />
             <span className="font-bold text-lg tracking-tight text-white">WakeSharp</span>
           </button>
+
+          <span className="sm:hidden text-xs font-medium text-slate-300">{todayLabel}</span>
 
           {/* Desktop Navigation */}
           <nav aria-label="Main navigation" className="hidden sm:flex items-center gap-1">
@@ -47,7 +52,8 @@ export const Layout: React.FC<LayoutProps> = ({ currentRoute, onNavigate, childr
                   key={item.route}
                   type="button"
                   onClick={() => onNavigate(item.route)}
-                  className={`px-3 py-1.5 rounded-lg text-sm font-medium transition-colors ${
+                  aria-current={active ? 'page' : undefined}
+                  className={`px-3.5 py-1.5 rounded-lg text-sm font-semibold transition-colors ${
                     active
                       ? 'bg-[#16284d] text-orange-400'
                       : 'text-slate-200 hover:bg-[#0f1d3a] hover:text-white'
@@ -62,16 +68,16 @@ export const Layout: React.FC<LayoutProps> = ({ currentRoute, onNavigate, childr
       </header>
 
       {/* Main Content */}
-      <main className="flex-1 w-full max-w-xl mx-auto px-4 pt-6 pb-24 sm:pb-12">
+      <main className="flex-1 w-full max-w-xl mx-auto px-4 pt-5 pb-28 sm:pb-12">
         {children}
       </main>
 
-      {/* Phone-First Bottom Navigation */}
+      {/* Phone-First Bottom Navigation (2 tabs) */}
       <nav
         aria-label="Mobile navigation"
         className="sm:hidden fixed bottom-0 inset-x-0 z-30 bg-[#0b1730]/95 backdrop-blur border-t border-[#1c2f59] pb-[env(safe-area-inset-bottom)]"
       >
-        <div className="grid grid-cols-5 h-16">
+        <div className="grid grid-cols-2 h-16">
           {NAV_ITEMS.map(item => {
             const Icon = item.icon;
             const active = currentRoute === item.route;
@@ -81,7 +87,7 @@ export const Layout: React.FC<LayoutProps> = ({ currentRoute, onNavigate, childr
                 type="button"
                 onClick={() => onNavigate(item.route)}
                 aria-current={active ? 'page' : undefined}
-                className={`flex flex-col items-center justify-center gap-1 text-xs font-medium transition-colors ${
+                className={`flex flex-col items-center justify-center gap-1 text-xs font-semibold transition-colors ${
                   active ? 'text-orange-400' : 'text-slate-300 hover:text-white'
                 }`}
               >

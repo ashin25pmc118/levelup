@@ -1,7 +1,7 @@
 {
   "short_name": "WakeSharp",
   "name": "WakeSharp — Morning & Day Planner",
-  "description": "Phone-first daily tasks in your browser. Android alarm app coming soon.",
+  "description": "Simple daily tasks and morning check in your browser. Works offline.",
   "icons": [
     {
       "src": "/icon-192.png",
@@ -16,7 +16,7 @@
       "purpose": "any"
     }
   ],
-  "start_url": "/#/",
+  "start_url": "/#/today",
   "scope": "/",
   "background_color": "#081226",
   "theme_color": "#081226",

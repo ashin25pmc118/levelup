@@ -1,29 +1,61 @@
-import React, { useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Layout, PageRoute } from './components/Layout';
-import { HomePage } from './pages/HomePage';
-import { MyDayPage } from './pages/MyDayPage';
-import { TryTaskPage } from './pages/TryTaskPage';
-import { HelpPage } from './pages/HelpPage';
-import { PrivacyPage } from './pages/PrivacyPage';
-
-const VALID_ROUTES: PageRoute[] = ['/', '/day', '/try', '/help', '/privacy'];
+import { TodayPage } from './pages/TodayPage';
+import { SettingsPage } from './pages/SettingsPage';
+import { DAY_STORAGE_KEY, DayData, loadDayData } from './services/dayStorage';
+import { getLocalDateKey } from './utils/dateUtils';
 
 function parseHashRoute(): PageRoute {
   const raw = window.location.hash.replace(/^#/, '').split('?')[0].trim();
   const normalized = raw.startsWith('/') ? raw : `/${raw}`;
-  if (VALID_ROUTES.includes(normalized as PageRoute)) {
-    return normalized as PageRoute;
-  }
-  return '/';
+  if (normalized === '/settings') return '/settings';
+  return '/today';
+}
+
+function formatTodayLabel(date: Date): string {
+  return date.toLocaleDateString(undefined, {
+    weekday: 'short',
+    month: 'short',
+    day: 'numeric'
+  });
 }
 
 export function App() {
   const [route, setRoute] = useState<PageRoute>(() => parseHashRoute());
+  const [now, setNow] = useState<Date>(() => new Date());
+  const todayKey = getLocalDateKey(now);
+  const [dayData, setDayData] = useState<DayData>(() => loadDayData(getLocalDateKey()));
 
   useEffect(() => {
     const onHashChange = () => setRoute(parseHashRoute());
     window.addEventListener('hashchange', onHashChange);
     return () => window.removeEventListener('hashchange', onHashChange);
+  }, []);
+
+  useEffect(() => {
+    const refreshClock = () => setNow(new Date());
+    const intervalId = window.setInterval(refreshClock, 30_000);
+    const onFocusOrVisible = () => {
+      if (document.visibilityState !== 'hidden') {
+        refreshClock();
+      }
+    };
+    const onStorageSync = (e: StorageEvent) => {
+      if (e.key === DAY_STORAGE_KEY || e.key === null) {
+        setDayData(loadDayData(getLocalDateKey()));
+      }
+    };
+
+    window.addEventListener('focus', onFocusOrVisible);
+    document.addEventListener('visibilitychange', onFocusOrVisible);
+    window.addEventListener('storage', onStorageSync);
+
+    return () => {
+      window.clearInterval(intervalId);
+      window.removeEventListener('focus', onFocusOrVisible);
+      document.removeEventListener('visibilitychange', onFocusOrVisible);
+      window.removeEventListener('storage', onStorageSync);
+    };
   }, []);
 
   const navigate = (next: PageRoute) => {
@@ -36,12 +68,16 @@ export function App() {
   };
 
   return (
-    <Layout currentRoute={route} onNavigate={navigate}>
-      {route === '/' && <HomePage onNavigate={navigate} />}
-      {route === '/day' && <MyDayPage />}
-      {route === '/try' && <TryTaskPage />}
-      {route === '/help' && <HelpPage onNavigate={navigate} />}
-      {route === '/privacy' && <PrivacyPage onNavigate={navigate} />}
+    <Layout currentRoute={route} todayLabel={formatTodayLabel(now)} onNavigate={navigate}>
+      {route === '/today' ? (
+        <TodayPage dayData={dayData} todayKey={todayKey} now={now} onUpdateData={setDayData} />
+      ) : (
+        <SettingsPage
+          dayData={dayData}
+          todayKey={todayKey}
+          onUpdateData={setDayData}
+        />
+      )}
     </Layout>
   );
 }

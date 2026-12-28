@@ -4,7 +4,7 @@ import tailwindcss from '@tailwindcss/vite'
 
 function precacheManifestPlugin(): Plugin {
   return {
-    name: 'levelup-precache-manifest',
+    name: 'wakesharp-precache-manifest',
     apply: 'build',
     generateBundle(_options, bundle) {
       const assets = Object.keys(bundle)

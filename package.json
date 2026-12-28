@@ -1,7 +1,7 @@
 {
-  "name": "new-folder--3-",
+  "name": "wakesharp",
   "private": true,
-  "version": "0.0.0",
+  "version": "1.0.0",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -9,29 +9,18 @@
     "lint": "oxlint",
     "test": "vitest run",
     "test:e2e": "node tests/e2e.mjs",
-    "cap:sync": "npm run build && npx cap copy android",
     "preview": "vite preview"
   },
   "dependencies": {
-    "@capacitor/android": "^9.1.1",
-    "@capacitor/app": "^9.0.2",
-    "@capacitor/core": "^9.1.1",
-    "@capacitor/local-notifications": "^9.0.0",
     "@fontsource-variable/inter": "^5.3.1",
     "@tailwindcss/vite": "^4.3.3",
-    "canvas-confetti": "^1.9.4",
-    "jsqr": "^1.4.0",
     "lucide-react": "^1.49.0",
-    "qrcode": "^1.5.4",
     "react": "^19.2.8",
     "react-dom": "^19.2.8",
     "tailwindcss": "^4.3.3"
   },
   "devDependencies": {
-    "@capacitor/cli": "^9.1.1",
-    "@types/canvas-confetti": "^1.9.0",
     "@types/node": "^24.13.3",
-    "@types/qrcode": "^1.5.6",
     "@types/react": "^19.2.18",
     "@types/react-dom": "^19.2.7",
     "@vitejs/plugin-react": "^6.1.1",
